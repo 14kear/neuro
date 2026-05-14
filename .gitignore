@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+models/*.h5
+models/*.ckpt
+models/checkpoints/
+
+data/processed_sharks/
+data/sharks/
+source_docs/
+extracted_text/
+results/*.csv
+results/*.json
+results/*.png
+reports/rendered/

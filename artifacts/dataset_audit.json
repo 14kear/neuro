@@ -1,0 +1,115 @@
+{
+  "data_dir": "data/sharks",
+  "class_count": 23,
+  "total_files": 1952,
+  "readable_images": 1952,
+  "invalid_files": [],
+  "class_counts": {
+    "angel": 44,
+    "basking": 93,
+    "blacktip_reef": 127,
+    "blue": 107,
+    "bronze": 14,
+    "bull": 110,
+    "carpet": 45,
+    "cat": 91,
+    "goblin": 39,
+    "hammerhead": 127,
+    "lemon": 119,
+    "mako": 101,
+    "nurse": 73,
+    "sand_tiger": 97,
+    "silky": 38,
+    "spiny": 43,
+    "thresher": 118,
+    "tiger": 97,
+    "whale": 133,
+    "white": 135,
+    "whitetip_ocean": 125,
+    "whitetip_reef": 30,
+    "zebra": 46
+  },
+  "extensions": {
+    ".ashx": 1,
+    ".gif": 2,
+    ".jpeg": 30,
+    ".jpg": 1881,
+    ".png": 38
+  },
+  "color_modes": {
+    "CMYK": 2,
+    "L": 1,
+    "P": 12,
+    "RGB": 1917,
+    "RGBA": 20
+  },
+  "dimensions_global": {
+    "min_width": 194,
+    "max_width": 8000,
+    "min_height": 80,
+    "max_height": 4500,
+    "median_width": 968,
+    "median_height": 641
+  },
+  "duplicate_groups": [
+    [
+      "data/sharks/angel/00000002.jpg",
+      "data/sharks/angel/00000010.jpg"
+    ],
+    [
+      "data/sharks/angel/00000003.jpg",
+      "data/sharks/angel/00000022.jpg"
+    ],
+    [
+      "data/sharks/angel/00000018.jpg",
+      "data/sharks/angel/00000024.jpg"
+    ],
+    [
+      "data/sharks/blacktip_reef/1.jpg",
+      "data/sharks/blacktip_reef/7.jpg"
+    ],
+    [
+      "data/sharks/blacktip_reef/6.jpg",
+      "data/sharks/blacktip_reef/8.jpg"
+    ],
+    [
+      "data/sharks/cat/248982_900 (1).jpg",
+      "data/sharks/cat/248982_900.jpg"
+    ],
+    [
+      "data/sharks/silky/shelkovaya-akula-3 (1).jpg",
+      "data/sharks/silky/shelkovaya-akula-3.jpg"
+    ],
+    [
+      "data/sharks/spiny/00000009.jpg",
+      "data/sharks/spiny/00000027.jpg"
+    ],
+    [
+      "data/sharks/whitetip_reef/00000006.jpg",
+      "data/sharks/whitetip_reef/00000019.jpg"
+    ],
+    [
+      "data/sharks/whitetip_reef/00000007.jpg",
+      "data/sharks/whitetip_reef/00000021.jpg"
+    ],
+    [
+      "data/sharks/zebra/000000011.jpg",
+      "data/sharks/zebra/00000029.jpg"
+    ],
+    [
+      "data/sharks/zebra/00000003.JPG",
+      "data/sharks/zebra/00000028.jpg"
+    ]
+  ],
+  "classes_below_50": [
+    "angel",
+    "bronze",
+    "carpet",
+    "goblin",
+    "silky",
+    "spiny",
+    "whitetip_reef",
+    "zebra"
+  ],
+  "max_to_min_ratio": 9.64
+}

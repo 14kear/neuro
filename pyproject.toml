@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shark-classifier-course"
+version = "1.0.0"
+description = "Neural network system for shark species classification"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "tensorflow>=2.16,<2.21",
+    "PyQt6>=6.7",
+    "Pillow>=10.4",
+    "numpy>=1.26,<3",
+    "matplotlib>=3.8",
+    "scikit-learn>=1.4",
+    "pandas>=2.2",
+    "python-docx>=1.1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.scripts]
+shark-train = "shark_classifier.train:main"
+shark-gui = "shark_classifier.gui:main"
+shark-predict = "shark_classifier.predict:main"
