@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 from datetime import datetime
+from time import perf_counter
 from pathlib import Path
 from typing import Callable
 
@@ -165,6 +166,13 @@ def plot_history(history: dict[str, list[float]], output_path: Path) -> None:
     plt.close()
 
 
+def copy_checkpoint(source_path: Path, target_path: Path) -> None:
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = target_path.with_suffix(target_path.suffix + ".tmp")
+    shutil.copy2(source_path, temp_path)
+    os.replace(temp_path, target_path)
+
+
 def train_model(
     raw_data_dir: Path = RAW_DATA_DIR,
     processed_data_dir: Path = PROCESSED_DATA_DIR,
@@ -178,6 +186,8 @@ def train_model(
     prepare: bool = True,
     log_fn: LogFn = None,
 ) -> dict:
+    started_at = datetime.now()
+    timer_started_at = perf_counter()
     tf = import_tensorflow()
     keras = tf.keras
 
@@ -210,8 +220,11 @@ def train_model(
         metrics=["accuracy"],
     )
 
+    checkpoint_dir = model_path.parent / "checkpoints"
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    head_checkpoint_pattern = checkpoint_dir / "head_epoch_{epoch:02d}_val_{val_accuracy:.4f}.keras"
     checkpoint = keras.callbacks.ModelCheckpoint(
-        filepath=model_path,
+        filepath=head_checkpoint_pattern,
         monitor="val_accuracy",
         save_best_only=True,
         mode="max",
@@ -234,6 +247,9 @@ def train_model(
         callbacks=[checkpoint, early_stop, csv_logger],
     )
     best_val_accuracy = max(head_history.history.get("val_accuracy", [0.0]))
+    head_candidates = sorted(checkpoint_dir.glob("head_epoch_*_val_*.keras"), key=lambda path: path.stat().st_mtime)
+    if head_candidates:
+        copy_checkpoint(head_candidates[-1], model_path)
 
     fine_history = None
     if fine_tune_epochs > 0:
@@ -247,10 +263,9 @@ def train_model(
             loss=keras.losses.SparseCategoricalCrossentropy(),
             metrics=["accuracy"],
         )
-        fine_candidate_path = model_path.parent / "checkpoints" / "fine_tune_candidate.keras"
-        fine_candidate_path.parent.mkdir(parents=True, exist_ok=True)
+        fine_candidate_pattern = checkpoint_dir / "fine_epoch_{epoch:02d}_val_{val_accuracy:.4f}.keras"
         fine_checkpoint = keras.callbacks.ModelCheckpoint(
-            filepath=fine_candidate_path,
+            filepath=fine_candidate_pattern,
             monitor="val_accuracy",
             save_best_only=True,
             mode="max",
@@ -264,8 +279,9 @@ def train_model(
             callbacks=[fine_checkpoint, early_stop],
         )
         fine_best = max(fine_history.history.get("val_accuracy", [0.0]))
-        if fine_best > best_val_accuracy and fine_candidate_path.exists():
-            shutil.copy2(fine_candidate_path, model_path)
+        fine_candidates = sorted(checkpoint_dir.glob("fine_epoch_*_val_*.keras"), key=lambda path: path.stat().st_mtime)
+        if fine_best > best_val_accuracy and fine_candidates:
+            copy_checkpoint(fine_candidates[-1], model_path)
             best_val_accuracy = fine_best
             log(f"Fine-tuning улучшил val_accuracy до {best_val_accuracy:.4f}", log_fn)
         else:
@@ -275,6 +291,8 @@ def train_model(
         model = keras.models.load_model(model_path)
     test_loss, test_accuracy = model.evaluate(test_ds, verbose=0)
     log(f"Тестовая точность: {test_accuracy:.4f}; test loss: {test_loss:.4f}", log_fn)
+    finished_at = datetime.now()
+    duration_seconds = round(perf_counter() - timer_started_at, 2)
 
     history = merge_histories(head_history, fine_history)
     history_path = RESULTS_DIR / "history.json"
@@ -283,7 +301,10 @@ def train_model(
     plot_history(history, plot_path)
 
     metadata = {
-        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "created_at": finished_at.isoformat(timespec="seconds"),
+        "started_at": started_at.isoformat(timespec="seconds"),
+        "finished_at": finished_at.isoformat(timespec="seconds"),
+        "training_duration_seconds": duration_seconds,
         "model_path": str(model_path),
         "metadata_path": str(metadata_path),
         "architecture": "MobileNetV2 + GlobalAveragePooling2D + Dense(256) + Softmax",

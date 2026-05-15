@@ -29,7 +29,6 @@ from PyQt6.QtWidgets import (
 )
 
 from .config import DEFAULT_METADATA_PATH, DEFAULT_MODEL_PATH, PROCESSED_DATA_DIR, RAW_DATA_DIR
-from .dataset import audit_dataset
 from .predict import predict_image
 from .train import train_model
 
@@ -83,7 +82,6 @@ class MainWindow(QMainWindow):
         tabs = QTabWidget()
         tabs.addTab(self.build_predict_tab(), "Классификация")
         tabs.addTab(self.build_train_tab(), "Обучение")
-        tabs.addTab(self.build_dataset_tab(), "Датасет")
         self.setCentralWidget(tabs)
 
         self.setStyleSheet(
@@ -93,6 +91,7 @@ class MainWindow(QMainWindow):
             QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 4px; }
             QPushButton { min-height: 32px; padding: 4px 12px; }
             QLineEdit { min-height: 28px; }
+            QLabel#hint { color: #555555; font-size: 12px; }
             QTextEdit { font-family: Menlo, Consolas, monospace; font-size: 12px; }
             """
         )
@@ -128,6 +127,10 @@ class MainWindow(QMainWindow):
         form.addRow("Модель:", model_row)
         form.addRow("Метаданные:", metadata_row)
         form.addRow("Изображение:", image_row)
+        hint = QLabel("Метаданные нужны для правильного сопоставления выходов модели с названиями видов.")
+        hint.setObjectName("hint")
+        hint.setWordWrap(True)
+        form.addRow("", hint)
 
         predict_button = QPushButton("Классифицировать")
         predict_button.clicked.connect(self.classify_current_image)
@@ -166,22 +169,49 @@ class MainWindow(QMainWindow):
         settings = QGroupBox("Настройки обучения")
         form = QFormLayout(settings)
         self.raw_data_edit = QLineEdit(str(RAW_DATA_DIR))
-        self.processed_data_edit = QLineEdit(str(PROCESSED_DATA_DIR))
         self.train_model_edit = QLineEdit(str(DEFAULT_MODEL_PATH))
         self.train_metadata_edit = QLineEdit(str(DEFAULT_METADATA_PATH))
         self.epochs_spin = QSpinBox()
         self.epochs_spin.setRange(1, 100)
         self.epochs_spin.setValue(8)
+        self.epochs_spin.setSuffix(" эпох")
         self.fine_epochs_spin = QSpinBox()
         self.fine_epochs_spin.setRange(0, 100)
-        self.fine_epochs_spin.setValue(5)
+        self.fine_epochs_spin.setValue(3)
+        self.fine_epochs_spin.setSuffix(" эпох")
 
-        form.addRow("Исходный датасет:", self.raw_data_edit)
-        form.addRow("Подготовленная выборка:", self.processed_data_edit)
-        form.addRow("Файл модели:", self.train_model_edit)
-        form.addRow("Файл метаданных:", self.train_metadata_edit)
-        form.addRow("Эпохи головного слоя:", self.epochs_spin)
-        form.addRow("Эпохи дообучения:", self.fine_epochs_spin)
+        data_button = QPushButton("Выбрать папку")
+        data_button.clicked.connect(self.choose_training_data_dir)
+        model_button = QPushButton("Куда сохранить")
+        model_button.clicked.connect(self.choose_training_model_path)
+        metadata_button = QPushButton("Куда сохранить")
+        metadata_button.clicked.connect(self.choose_training_metadata_path)
+
+        data_row = QHBoxLayout()
+        data_row.addWidget(self.raw_data_edit)
+        data_row.addWidget(data_button)
+        model_row = QHBoxLayout()
+        model_row.addWidget(self.train_model_edit)
+        model_row.addWidget(model_button)
+        metadata_row = QHBoxLayout()
+        metadata_row.addWidget(self.train_metadata_edit)
+        metadata_row.addWidget(metadata_button)
+
+        form.addRow("Папка с датасетом:", data_row)
+        form.addRow("Сохранить модель:", model_row)
+        form.addRow("Сохранить метаданные:", metadata_row)
+        hint = QLabel(
+            "Модель и метаданные создаются после обучения. Подготовленная train/val/test-выборка формируется автоматически."
+        )
+        hint.setObjectName("hint")
+        hint.setWordWrap(True)
+        form.addRow("", hint)
+        form.addRow("Первый этап:", self.epochs_spin)
+        form.addRow("Дообучение:", self.fine_epochs_spin)
+        epoch_hint = QLabel("Рекомендуемо для проекта: 8 эпох первого этапа и 3 эпохи дообучения.")
+        epoch_hint.setObjectName("hint")
+        epoch_hint.setWordWrap(True)
+        form.addRow("", epoch_hint)
 
         self.start_train_button = QPushButton("Запустить обучение")
         self.start_train_button.clicked.connect(self.start_training)
@@ -193,21 +223,6 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.train_log, stretch=1)
         return root
 
-    def build_dataset_tab(self) -> QWidget:
-        root = QWidget()
-        layout = QVBoxLayout(root)
-        path_row = QHBoxLayout()
-        self.audit_data_edit = QLineEdit(str(RAW_DATA_DIR))
-        audit_button = QPushButton("Проверить датасет")
-        audit_button.clicked.connect(self.run_dataset_audit)
-        path_row.addWidget(self.audit_data_edit)
-        path_row.addWidget(audit_button)
-        self.audit_output = QTextEdit()
-        self.audit_output.setReadOnly(True)
-        layout.addLayout(path_row)
-        layout.addWidget(self.audit_output, stretch=1)
-        return root
-
     def choose_model(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Выберите модель", str(DEFAULT_MODEL_PATH.parent), "Keras model (*.keras *.h5)")
         if path:
@@ -217,6 +232,35 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, "Выберите метаданные", str(DEFAULT_METADATA_PATH.parent), "JSON (*.json)")
         if path:
             self.metadata_path_edit.setText(path)
+
+    def choose_training_data_dir(self) -> None:
+        path = QFileDialog.getExistingDirectory(self, "Выберите папку с датасетом", str(RAW_DATA_DIR))
+        if path:
+            self.raw_data_edit.setText(path)
+
+    def choose_training_model_path(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Куда сохранить модель",
+            str(DEFAULT_MODEL_PATH),
+            "Keras model (*.keras)",
+        )
+        if path:
+            if not path.lower().endswith(".keras"):
+                path = f"{path}.keras"
+            self.train_model_edit.setText(path)
+
+    def choose_training_metadata_path(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Куда сохранить метаданные",
+            str(DEFAULT_METADATA_PATH),
+            "JSON (*.json)",
+        )
+        if path:
+            if not path.lower().endswith(".json"):
+                path = f"{path}.json"
+            self.train_metadata_edit.setText(path)
 
     def choose_image(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -267,7 +311,7 @@ class MainWindow(QMainWindow):
         self.train_thread = QThread()
         self.train_worker = TrainWorker(
             raw_data_dir=Path(self.raw_data_edit.text()),
-            processed_data_dir=Path(self.processed_data_edit.text()),
+            processed_data_dir=PROCESSED_DATA_DIR,
             model_path=Path(self.train_model_edit.text()),
             metadata_path=Path(self.train_metadata_edit.text()),
             epochs=self.epochs_spin.value(),
@@ -290,29 +334,13 @@ class MainWindow(QMainWindow):
         self.append_train_log(f"Тестовая точность: {metadata.get('test_accuracy', 0):.4f}")
         self.model_path_edit.setText(metadata["model_path"])
         self.metadata_path_edit.setText(metadata.get("metadata_path", str(DEFAULT_METADATA_PATH)))
+        self.train_model_edit.setText(metadata["model_path"])
+        self.train_metadata_edit.setText(metadata.get("metadata_path", str(DEFAULT_METADATA_PATH)))
 
     def training_failed(self, error: str) -> None:
         self.start_train_button.setEnabled(True)
         self.append_train_log(error)
         QMessageBox.critical(self, "Ошибка обучения", error)
-
-    def run_dataset_audit(self) -> None:
-        try:
-            audit = audit_dataset(Path(self.audit_data_edit.text()))
-            lines = [
-                f"Классов: {audit.class_count}",
-                f"Файлов: {audit.total_files}",
-                f"Читаемых изображений: {audit.readable_images}",
-                f"Битых файлов: {len(audit.invalid_files)}",
-                f"Групп точных дублей: {len(audit.duplicate_groups)}",
-                f"Дисбаланс max/min: {audit.max_to_min_ratio}",
-                "",
-                "Распределение по классам:",
-            ]
-            lines.extend(f"{name}: {count}" for name, count in audit.class_counts.items())
-            self.audit_output.setPlainText("\n".join(lines))
-        except Exception as exc:  # noqa: BLE001
-            QMessageBox.critical(self, "Ошибка аудита", str(exc))
 
 
 def main() -> None:
